@@ -14,6 +14,23 @@ interface SessionRow {
   id: string; title: string; type: string; location: string | null;
   latitude: number | null; longitude: number | null;
   scheduled_at: string; expected_count: number | null; is_live: boolean; pillar: string | null;
+  ends_at: string | null; auto_live: boolean;
+}
+
+const SESSION_COLUMNS = 'id,title,type,location,latitude,longitude,scheduled_at,expected_count,is_live,pillar,ends_at,auto_live';
+
+// Local (this device's) date/time parts for form inputs — never the UTC parts,
+// which would shift the time by the timezone offset on every save.
+const pad2 = (n: number) => String(n).padStart(2, '0');
+function localDate(iso: string) { const d = new Date(iso); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+function localTime(iso: string) { const d = new Date(iso); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+
+// End time on the start's day; if it's not after the start, it's the next day (e.g. 22:00–01:00)
+function endFrom(startIso: string, endHm: string): string | null {
+  if (!endHm) return null;
+  const end = new Date(`${localDate(startIso)}T${endHm}`);
+  if (end.getTime() <= new Date(startIso).getTime()) end.setDate(end.getDate() + 1);
+  return end.toISOString();
 }
 
 interface AttendanceSettingsRow { church_name: string | null; latitude: number | null; longitude: number | null; radius_meters: number; }
@@ -63,6 +80,25 @@ function fmtTime(s: string) {
   return new Date(s).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 }
 
+// "Go live and end automatically" switch for the session forms
+function AutoLiveToggle({ checked, onChange, hasEnd }: { checked: boolean; onChange: (v: boolean) => void; hasEnd: boolean }) {
+  return (
+    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '11px 12px', borderRadius: 'var(--r-sm)', border: '1px solid var(--line-2)', background: checked ? 'var(--navy-tint)' : 'var(--surface)', cursor: 'pointer' }}>
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ width: 17, height: 17, marginTop: 1, accentColor: 'var(--navy)', flex: 'none' }} />
+      <span>
+        <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>Run automatically</span>
+        <span style={{ display: 'block', fontSize: 11.5, color: 'var(--muted)', marginTop: 2, lineHeight: 1.4 }}>
+          {checked
+            ? hasEnd
+              ? 'Goes live at the start time (members are notified) and ends at the end time.'
+              : 'Goes live at the start time (members are notified). Add an end time to end it automatically too.'
+            : 'Off — use Go Live and End session yourself.'}
+        </span>
+      </span>
+    </label>
+  );
+}
+
 function Modal({ onClose, width = 380, children }: { onClose: () => void; width?: number; children: React.ReactNode }) {
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -104,6 +140,8 @@ function AttendanceContent() {
   const [newLocation, setNewLocation] = useState('');
   const [newLat, setNewLat]     = useState('');
   const [newLng, setNewLng]     = useState('');
+  const [newEnd, setNewEnd]     = useState('');
+  const [newAuto, setNewAuto]   = useState(true);
   const [locatingNew, setLocatingNew] = useState(false);
   const [saving, setSaving]     = useState(false);
 
@@ -111,7 +149,7 @@ function AttendanceContent() {
   const [editingSession, setEditingSession] = useState<SessionRow | null>(null);
   const [editForm, setEditForm] = useState({
     title: '', type: 'service', date: '', time: '09:00', expected_count: 0, pillar: '',
-    location: '', latitude: '', longitude: '',
+    location: '', latitude: '', longitude: '', end_time: '', auto_live: true,
   });
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError]   = useState<string | null>(null);
@@ -154,7 +192,7 @@ function AttendanceContent() {
     const supabase = createClient();
     const { data, error } = await supabase
       .from('sessions')
-      .select('id,title,type,location,latitude,longitude,scheduled_at,expected_count,is_live,pillar')
+      .select(SESSION_COLUMNS)
       .order('scheduled_at', { ascending: false });
     if (error) {
       console.error('fetchSessions error:', JSON.stringify(error));
@@ -250,6 +288,8 @@ function AttendanceContent() {
           title: newTitle.trim(),
           type: newType,
           scheduled_at: new Date(newAt).toISOString(),
+          ends_at: endFrom(new Date(newAt).toISOString(), newEnd),
+          auto_live: newAuto,
           expected_count: newCount ? parseInt(newCount, 10) : null,
           pillar: newPillar || null,
           location: newLocation.trim() || null,
@@ -257,7 +297,7 @@ function AttendanceContent() {
           longitude: newLng.trim() ? Number(newLng) : null,
           is_live: false,
         })
-        .select('id,title,type,location,latitude,longitude,scheduled_at,expected_count,is_live,pillar')
+        .select(SESSION_COLUMNS)
         .single();
       if (error) {
         console.error('createSession error:', JSON.stringify(error));
@@ -267,7 +307,7 @@ function AttendanceContent() {
       if (data) { setSessions(prev => [data as SessionRow, ...prev]); notifySession(data.id, 'created'); }
       setShowNew(false);
       setNewTitle(''); setNewType('service'); setNewAt(''); setNewCount(''); setNewPillar('');
-      setNewLocation(''); setNewLat(''); setNewLng('');
+      setNewLocation(''); setNewLat(''); setNewLng(''); setNewEnd(''); setNewAuto(true);
       await fetchSessions();
     } finally { setSaving(false); }
   };
@@ -311,8 +351,10 @@ function AttendanceContent() {
     setEditForm({
       title:          session.title,
       type:           session.type || 'service',
-      date:           session.scheduled_at.split('T')[0],
-      time:           session.scheduled_at.split('T')[1]?.slice(0, 5) || '09:00',
+      date:           localDate(session.scheduled_at),
+      time:           localTime(session.scheduled_at),
+      end_time:       session.ends_at ? localTime(session.ends_at) : '',
+      auto_live:      session.auto_live ?? true,
       expected_count: session.expected_count ?? 0,
       pillar:         session.pillar || '',
       location:       session.location || '',
@@ -350,6 +392,8 @@ function AttendanceContent() {
     try {
       const supabase = createClient();
       const combinedDateTime = new Date(`${editForm.date}T${editForm.time}`).toISOString();
+      const endsAt = endFrom(combinedDateTime, editForm.end_time);
+      const autoLive = editForm.auto_live;
       const location  = editForm.location.trim() || null;
       const latitude   = editForm.latitude.trim() ? Number(editForm.latitude) : null;
       const longitude  = editForm.longitude.trim() ? Number(editForm.longitude) : null;
@@ -359,6 +403,8 @@ function AttendanceContent() {
           title:          editForm.title,
           type:           editForm.type,
           scheduled_at:   combinedDateTime,
+          ends_at:        endsAt,
+          auto_live:      autoLive,
           expected_count: editForm.expected_count || null,
           pillar:         editForm.pillar || null,
           location,
@@ -374,6 +420,8 @@ function AttendanceContent() {
         title:          editForm.title,
         type:           editForm.type,
         scheduled_at:   combinedDateTime,
+        ends_at:        endsAt,
+        auto_live:      autoLive,
         expected_count: editForm.expected_count || null,
         pillar:         editForm.pillar || null,
         location,
@@ -497,7 +545,7 @@ function AttendanceContent() {
     const sessionIds = recs.map((r: AttendRecord & { session_id: string }) => r.session_id);
     const { data: sessionRows } = await supabase
       .from('sessions')
-      .select('id,title,type,location,latitude,longitude,scheduled_at,expected_count,is_live,pillar')
+      .select(SESSION_COLUMNS)
       .in('id', sessionIds);
 
     const sessionMap = Object.fromEntries(((sessionRows ?? []) as SessionRow[]).map(s => [s.id, s]));
@@ -634,6 +682,17 @@ function AttendanceContent() {
                 </div>
 
                 <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 8 }}>{s.title}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                  <span className="tnum" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                    {fmtTime(s.scheduled_at)}{s.ends_at ? ` – ${fmtTime(s.ends_at)}` : ''}
+                  </span>
+                  {s.auto_live && state !== 'PAST' && (
+                    <span title={s.ends_at ? 'Goes live and ends automatically' : 'Goes live automatically — add an end time to end it automatically too'}
+                      style={{ fontSize: 10.5, fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: 'var(--navy-tint)', color: 'var(--navy)' }}>
+                      {state === 'LIVE' ? (s.ends_at ? `Auto-ends ${fmtTime(s.ends_at)}` : 'Auto') : s.ends_at ? 'Auto start & end' : 'Auto start'}
+                    </span>
+                  )}
+                </div>
                 {pct != null ? (
                   <>
                     <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', gap: 6 }}>
@@ -839,7 +898,20 @@ function AttendanceContent() {
             <select value={newType} onChange={e => setNewType(e.target.value)} style={selectStyle}>
               {SESSION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
-            <input type="datetime-local" value={newAt} onChange={e => setNewAt(e.target.value)} style={selectStyle} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 10 }}>
+              <div>
+                <label style={labelStyle}>Starts</label>
+                <input type="datetime-local" value={newAt} onChange={e => setNewAt(e.target.value)} style={selectStyle} />
+              </div>
+              <div>
+                <label style={labelStyle}>Ends <span style={{ fontWeight: 400, color: 'var(--faint)' }}>(optional)</span></label>
+                <input type="time" value={newEnd} onChange={e => setNewEnd(e.target.value)} style={selectStyle} aria-label="End time" />
+              </div>
+            </div>
+            {newAt && newEnd && endFrom(new Date(newAt).toISOString(), newEnd) && new Date(endFrom(new Date(newAt).toISOString(), newEnd)!).getDate() !== new Date(newAt).getDate() && (
+              <p style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: -6 }}>Ends the next day at {newEnd}.</p>
+            )}
+            <AutoLiveToggle checked={newAuto} onChange={setNewAuto} hasEnd={!!newEnd} />
             <TextInput value={newCount} onChange={setNewCount} placeholder="Expected count" type="number" />
             <select value={newPillar} onChange={e => setNewPillar(e.target.value)} style={selectStyle}>
               <option value="">No pillar (general)</option>
@@ -920,7 +992,7 @@ function AttendanceContent() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Time</label>
+                <label style={labelStyle}>Starts</label>
                 <input
                   type="time"
                   value={editForm.time}
@@ -929,6 +1001,27 @@ function AttendanceContent() {
                 />
               </div>
             </div>
+
+            <div>
+              <label style={labelStyle}>Ends <span style={{ fontWeight: 400, color: 'var(--faint)' }}>(optional)</span></label>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  type="time"
+                  value={editForm.end_time}
+                  onChange={e => setEditForm(f => ({ ...f, end_time: e.target.value }))}
+                  style={selectStyle}
+                  aria-label="End time"
+                />
+                {editForm.end_time && (
+                  <button type="button" onClick={() => setEditForm(f => ({ ...f, end_time: '' }))} className="btn btn-ghost btn-sm" style={{ flex: 'none' }}>Clear</button>
+                )}
+              </div>
+              {editForm.end_time && editForm.time && editForm.end_time <= editForm.time && (
+                <p style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>Ends the next day at {editForm.end_time}.</p>
+              )}
+            </div>
+
+            <AutoLiveToggle checked={editForm.auto_live} onChange={v => setEditForm(f => ({ ...f, auto_live: v }))} hasEnd={!!editForm.end_time} />
 
             <div>
               <label style={labelStyle}>Expected attendance</label>

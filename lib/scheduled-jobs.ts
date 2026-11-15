@@ -17,22 +17,26 @@ const inWindow = (clock: LagosClock, targetMinutes: number) =>
 
 // ── Meetings: at the scheduled start time ────────────────────────────────────
 // Opens check-in (marks the session live) and tells everyone to mark their
-// attendance. If an admin already took it live, members were notified then,
-// so nothing more is sent.
+// attendance — for sessions set to run automatically (auto_live). If an admin
+// already took it live, members were notified then, so nothing more is sent.
+// The claim includes the start time, so a rescheduled session runs again.
 export async function runSessionStart(now = new Date()): Promise<string[]> {
   const db = createAdminClient();
   const from = new Date(now.getTime() - CATCH_UP_MIN * 60_000).toISOString();
   const to = new Date(now.getTime() + 60_000).toISOString();
 
-  const { data: sessions } = await db
+  const { data: sessions, error } = await db
     .from('sessions')
-    .select('id, title, location, is_live')
+    .select('id, title, location, is_live, scheduled_at, ends_at, auto_live')
     .gte('scheduled_at', from)
     .lte('scheduled_at', to);
+  if (error) { console.error('[tick] session start query failed:', error.message); return []; }
 
   const done: string[] = [];
-  for (const s of (sessions ?? []) as { id: string; title: string; location: string | null; is_live: boolean }[]) {
-    if (!(await claimRun('session_start', s.id))) continue;
+  for (const s of (sessions ?? []) as { id: string; title: string; location: string | null; is_live: boolean; scheduled_at: string; ends_at: string | null; auto_live: boolean }[]) {
+    if (!s.auto_live) continue;
+    if (s.ends_at && new Date(s.ends_at) <= now) continue; // already over
+    if (!(await claimRun('session_start', `${s.id}:${s.scheduled_at}`))) continue;
     if (s.is_live) continue;
     // Already taken live by an admin earlier (and possibly ended) — don't reopen it
     const { count: wentLive } = await db.from('reminders')
@@ -54,6 +58,32 @@ export async function runSessionStart(now = new Date()): Promise<string[]> {
     done.push(s.id);
   }
   return done;
+}
+
+// ── Meetings: at the end time ────────────────────────────────────────────────
+// Ends a live session once its end time passes (automatic sessions only).
+// Each end time is acted on once, so an admin can still re-open a finished
+// session by hand (e.g. to take late attendance) without it being shut again.
+// Looks back 12 hours so a missed tick still ends the meeting.
+export async function runSessionEnd(now = new Date()): Promise<string[]> {
+  const db = createAdminClient();
+  const { data: sessions, error } = await db
+    .from('sessions')
+    .select('id, ends_at')
+    .eq('is_live', true)
+    .eq('auto_live', true)
+    .not('ends_at', 'is', null)
+    .lte('ends_at', now.toISOString())
+    .gte('ends_at', new Date(now.getTime() - 12 * 3_600_000).toISOString());
+  if (error) { console.error('[tick] session end query failed:', error.message); return []; }
+
+  const ended: string[] = [];
+  for (const s of (sessions ?? []) as { id: string; ends_at: string }[]) {
+    if (!(await claimRun('session_end', `${s.id}:${s.ends_at}`))) continue;
+    await db.from('sessions').update({ is_live: false }).eq('id', s.id);
+    ended.push(s.id);
+  }
+  return ended;
 }
 
 // ── Devotion: 6:00am for everyone, 7:00am follow-up if not done ──────────────
@@ -139,6 +169,8 @@ export async function runPointsReconcile(clock: LagosClock): Promise<{ members: 
 
 export async function runAllScheduledJobs(now = new Date()) {
   const clock = lagosClock(now);
+  // End before start, so back-to-back meetings hand over cleanly
+  const sessionsEnded = await runSessionEnd(now).catch(e => { console.error('[tick] session end failed:', e); return [] as string[]; });
   const [sessions, devotion, goals, points, whatsapp] = await Promise.all([
     runSessionStart(now).catch(e => { console.error('[tick] sessions failed:', e); return []; }),
     runDevotion(clock).catch(e => { console.error('[tick] devotion failed:', e); return null; }),
@@ -147,5 +179,5 @@ export async function runAllScheduledJobs(now = new Date()) {
     // WhatsApp queue — a few paced sends per minute
     processWhatsAppQueue().catch(e => { console.error('[tick] whatsapp queue failed:', e); return null; }),
   ]);
-  return { lagos: `${clock.date} ${String(Math.floor(clock.minutes / 60)).padStart(2, '0')}:${String(clock.minutes % 60).padStart(2, '0')}`, sessions, devotion, goals, points, whatsapp };
+  return { lagos: `${clock.date} ${String(Math.floor(clock.minutes / 60)).padStart(2, '0')}:${String(clock.minutes % 60).padStart(2, '0')}`, sessions, sessionsEnded, devotion, goals, points, whatsapp };
 }
