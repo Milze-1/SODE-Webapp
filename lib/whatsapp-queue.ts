@@ -81,10 +81,11 @@ export async function processWhatsAppQueue(): Promise<{ sent: number; failed: nu
     } else {
       r = await sendWhatsApp(claimed.phone, claimed.body, sessionId);
     }
-    // Paused, not failed: the gateway's daily limit for a young number (429) or
-    // the number being disconnected (409). Put it back without using up an
-    // attempt, hold everything else waiting, and stop this round.
-    const paused = !r.ok && /OpenWA 429|Daily allowance|OpenWA 409|not connected|not ready/i.test(r.error ?? '');
+    // Paused, not failed: the gateway's daily limit for a young number (429),
+    // the number being disconnected (409), or the gateway server itself being
+    // down or overloaded (network errors, timeouts, 502/503/504). Put it back
+    // without using up an attempt, hold everything else waiting, and stop this round.
+    const paused = !r.ok && /OpenWA 429|Daily allowance|OpenWA 409|not connected|not ready|fetch failed|aborted|timed? ?out|ECONN|ENOTFOUND|EAI_AGAIN|socket|OpenWA 50[234]/i.test(r.error ?? '');
     if (paused) {
       const limit = /429|Daily allowance/i.test(r.error ?? '');
       const until = new Date(Date.now() + (limit ? 60 : 5) * 60_000).toISOString();
