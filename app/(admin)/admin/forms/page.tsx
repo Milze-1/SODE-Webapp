@@ -79,7 +79,21 @@ export default function FormsPage() {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [showAudience, setShowAudience] = useState(false);
   const [savingAudience, setSavingAudience] = useState(false);
-  const [confirmPublish, setConfirmPublish] = useState<null | 'publish' | 'close'>(null);
+  const [confirmPublish, setConfirmPublish] = useState<null | 'publish' | 'close' | 'remind'>(null);
+  const [pending, setPending] = useState<number | null>(null);
+  const loadPending = async (id: string) => {
+    setPending(null);
+    const r = await fetch(`/api/admin/forms?pending=${id}`).catch(() => null);
+    if (r?.ok) setPending(((await r.json()) as { pending: number }).pending);
+  };
+  const sendReminder = async () => {
+    if (!form) return;
+    setBusy(true);
+    const r = await fetch('/api/admin/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remind', id: form.id }) });
+    const j = await r.json().catch(() => ({})) as { reminded?: number; error?: string };
+    setBusy(false); setConfirmPublish(null);
+    say(r.ok ? `Reminder sent to ${j.reminded ?? 0} member${j.reminded === 1 ? '' : 's'}` : (j.error ?? 'Could not send the reminder'));
+  };
   const [showAddMenu, setShowAddMenu] = useState(false);
   const fieldsLoaded = useRef(false);
   const persisted = useRef<Set<string>>(new Set());
@@ -155,6 +169,7 @@ export default function FormsPage() {
     setResponses((rr.data ?? []) as unknown as ResponseRow[]);
     setTarget(count);
     setTimeout(() => { fieldsLoaded.current = true; }, 0);
+    loadPending(f.id);
   };
 
   const closeEditor = async () => {
@@ -293,6 +308,7 @@ export default function FormsPage() {
         const j = await r.json().catch(() => ({})) as { notified?: number; error?: string };
         if (!r.ok) { say(j.error ?? 'Could not publish'); return; }
         setForm(f => f ? { ...f, is_active: true } : f);
+        loadPending(form.id);
         say(`Published — ${j.notified ?? 0} member${j.notified === 1 ? '' : 's'} notified`);
       } else {
         await createClient().from('forms').update({ is_active: false }).eq('id', form.id);
@@ -557,7 +573,22 @@ export default function FormsPage() {
                     <span style={{ fontSize: 12, color: 'var(--muted)' }}>{form.is_active ? 'Members can fill it in' : 'Only admins can see it'}</span>
                   </div>
                   {form.is_active ? (
-                    <button onClick={() => setConfirmPublish('close')} className="btn btn-ghost btn-block" style={{ marginTop: 12 }}><Icon name="lock" size={15} /> Close form</button>
+                    <>
+                      {pending !== null && pending > 0 && (
+                        <button onClick={() => setConfirmPublish('remind')} className="btn btn-primary btn-block" style={{ marginTop: 12 }}>
+                          <Icon name="bell" size={15} color="#fff" /> Remind {pending} who haven’t responded
+                        </button>
+                      )}
+                      {pending === 0 && (
+                        <div style={{ marginTop: 12, padding: '8px 10px', borderRadius: 9, background: '#ecfdf5', color: '#047857', fontSize: 12.5, fontWeight: 600 }}>
+                          <Icon name="check" size={13} color="#047857" /> Everyone has responded
+                        </div>
+                      )}
+                      <button onClick={() => setConfirmPublish('close')} className="btn btn-ghost btn-block" style={{ marginTop: 8 }}><Icon name="lock" size={15} /> Close form</button>
+                      <div style={{ fontSize: 11, color: 'var(--faint)', marginTop: 7, lineHeight: 1.4 }}>
+                        People who haven’t responded also get an automatic reminder 1 day and 3 days after publishing (8am–8pm).
+                      </div>
+                    </>
                   ) : (
                     <>
                       <button onClick={() => setConfirmPublish('publish')} disabled={!!problem} className="btn btn-primary btn-block" style={{ marginTop: 12 }}><Icon name="share" size={15} color="#fff" /> Publish</button>
@@ -624,6 +655,10 @@ export default function FormsPage() {
       {confirmPublish === 'publish' && (
         <Confirm title="Publish this form?" confirm="Publish & notify" busy={busy} onYes={doPublish} onNo={() => setConfirmPublish(null)}
           body={<><strong>{target}</strong> member{target === 1 ? '' : 's'} ({audienceLabel(form.form_audience).toLowerCase()}) will be able to fill it in and will get a notification and email.</>} />
+      )}
+      {confirmPublish === 'remind' && (
+        <Confirm title="Send a reminder?" confirm="Send reminder" busy={busy} onYes={sendReminder} onNo={() => setConfirmPublish(null)}
+          body={<><strong>{pending}</strong> member{pending === 1 ? '' : 's'} who haven’t filled in “{form.title}” will get a notification. People who already responded won’t.</>} />
       )}
       {confirmPublish === 'close' && (
         <Confirm title="Close this form?" confirm="Close form" busy={busy} onYes={doPublish} onNo={() => setConfirmPublish(null)}

@@ -427,6 +427,22 @@ export default function HomePage() {
   const [liveSession, setLiveSession] = useState<{ id: string; title: string } | null>(null);
   const [liveCheckedInAt, setLiveCheckedInAt] = useState<string | null>(null);
 
+  // Forms waiting for this member (published to them, not yet filled in)
+  const [waitingForms, setWaitingForms] = useState<{ id: string; title: string; estimated_seconds: number | null }[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      if (document.visibilityState === 'hidden') return;
+      const r = await fetch('/api/forms/for-member').catch(() => null);
+      if (!r?.ok || !alive) return;
+      const j = await r.json() as { forms?: { id: string; title: string; estimated_seconds: number | null }[] };
+      setWaitingForms(j.forms ?? []);
+    };
+    load();
+    document.addEventListener('visibilitychange', load);
+    return () => { alive = false; document.removeEventListener('visibilitychange', load); };
+  }, []);
+
   useEffect(() => {
     (async () => {
       const supabase = createClient();
@@ -628,6 +644,30 @@ export default function HomePage() {
             </button>
           </div>
         )
+      )}
+      {waitingForms.length > 0 && (
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', background: '#fff7e0', borderBottom: '1px solid #f6e3a8' }}>
+          <span style={{ width: 34, height: 34, borderRadius: 10, flex: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #f6e3a8' }}>
+            <Icon name="list" size={17} color="#b7791f" />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', fontWeight: 700, color: '#92400e' }}>
+              {waitingForms.length === 1 ? 'Form waiting for you' : `${waitingForms.length} forms waiting for you`}
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 700, marginTop: 1, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {waitingForms[0].title}
+              {waitingForms.length === 1 && waitingForms[0].estimated_seconds
+                ? <span style={{ fontWeight: 500, color: 'var(--muted)', fontSize: 12.5 }}> · {waitingForms[0].estimated_seconds < 50 ? 'under a minute' : `~${Math.round(waitingForms[0].estimated_seconds / 60)} min`}</span>
+                : waitingForms.length > 1 ? <span style={{ fontWeight: 500, color: 'var(--muted)', fontSize: 12.5 }}> and {waitingForms.length - 1} more</span> : null}
+            </div>
+          </div>
+          <button
+            onClick={() => router.push(waitingForms.length === 1 ? `/member/forms/${waitingForms[0].id}` : '/member/forms')}
+            style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, background: 'var(--navy)', color: '#fff', fontWeight: 700, fontSize: 13, padding: '9px 13px', borderRadius: 999 }}
+          >
+            {waitingForms.length === 1 ? 'Fill in' : 'View'} <Icon name="chevronright" size={14} stroke={2.4} color="#fff" />
+          </button>
+        </div>
       )}
       {/* ── Mobile layout ── */}
       <div className="md:hidden flex flex-col" style={{ flex: 1, overflow: 'hidden' }}>

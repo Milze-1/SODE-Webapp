@@ -4,6 +4,7 @@ import { claimRun } from '@/lib/job-runs';
 import { lagosClock, hmToMinutes, type LagosClock } from '@/lib/lagos-time';
 import { reconcileAllPoints } from '@/lib/points-sync';
 import { processWhatsAppQueue } from '@/lib/whatsapp-queue';
+import { runFormReminders } from '@/lib/form-reminders';
 
 // Time-based notification jobs, run by /api/cron/tick every minute.
 // Every job claims a (job, key) in job_runs before sending, so each send
@@ -171,13 +172,17 @@ export async function runAllScheduledJobs(now = new Date()) {
   const clock = lagosClock(now);
   // End before start, so back-to-back meetings hand over cleanly
   const sessionsEnded = await runSessionEnd(now).catch(e => { console.error('[tick] session end failed:', e); return [] as string[]; });
-  const [sessions, devotion, goals, points, whatsapp] = await Promise.all([
+  const [sessions, devotion, goals, points, whatsapp, forms] = await Promise.all([
     runSessionStart(now).catch(e => { console.error('[tick] sessions failed:', e); return []; }),
     runDevotion(clock).catch(e => { console.error('[tick] devotion failed:', e); return null; }),
     runGoalReminders(clock).catch(e => { console.error('[tick] goals failed:', e); return 0; }),
     runPointsReconcile(clock).catch(e => { console.error('[tick] points reconcile failed:', e); return null; }),
     // WhatsApp queue — a few paced sends per minute
     processWhatsAppQueue().catch(e => { console.error('[tick] whatsapp queue failed:', e); return null; }),
+    // Form reminders for people who haven't responded (each step has a day to go out, so every 5 min is plenty)
+    clock.minutes % 5 === 0
+      ? runFormReminders(now).catch(e => { console.error('[tick] form reminders failed:', e); return []; })
+      : Promise.resolve([]),
   ]);
-  return { lagos: `${clock.date} ${String(Math.floor(clock.minutes / 60)).padStart(2, '0')}:${String(clock.minutes % 60).padStart(2, '0')}`, sessions, sessionsEnded, devotion, goals, points, whatsapp };
+  return { lagos: `${clock.date} ${String(Math.floor(clock.minutes / 60)).padStart(2, '0')}:${String(clock.minutes % 60).padStart(2, '0')}`, sessions, sessionsEnded, devotion, goals, points, whatsapp, forms };
 }

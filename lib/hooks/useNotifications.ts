@@ -15,6 +15,7 @@ export const NOTIFICATION_LINKS: Record<string, string> = {
   session_reminder:   '/member/attendance',
   session_starting:   '/member/attendance',
   form_published:     '/member/forms',
+  form_reminder:      '/member/forms',
   learning_published: '/member/learning',
   devotion_reminder:  '/member/devotion',
   devotion_followup:  '/member/devotion',

@@ -1,6 +1,9 @@
 import { requireAdmin } from '@/lib/admin-auth';
 import { FORM_TEMPLATES, SAVED_TEMPLATES_KEY, templateFields, templateFromForm, type FormTemplate } from '@/lib/form-templates';
 import { estimateSeconds, fieldToRow, rowToField, type FormField } from '@/lib/form-fields';
+import { pendingMemberIds, sendFormReminder } from '@/lib/form-reminders';
+import { claimRun } from '@/lib/job-runs';
+import type { FormAudience } from '@/lib/forms-audience';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,10 +25,17 @@ async function formFields(db: DB, id: string): Promise<FormField[]> {
   return ((data ?? []) as Parameters<typeof rowToField>[0][]).map(rowToField);
 }
 
-// GET → { templates } saved templates, newest first
-export async function GET() {
+// GET                → { templates } saved templates, newest first
+// GET ?pending=<id>  → { pending } how many members haven't filled the form in
+export async function GET(request: Request) {
   const a = await requireAdmin();
   if (!a.ok) return a.response;
+  const pendingFor = new URL(request.url).searchParams.get('pending');
+  if (pendingFor) {
+    const { data: f } = await a.db.from('forms').select('id,form_audience').eq('id', pendingFor).maybeSingle();
+    if (!f) return Response.json({ error: 'Form not found' }, { status: 404 });
+    return Response.json({ pending: (await pendingMemberIds(a.db, f as { id: string; form_audience: FormAudience | null })).length });
+  }
   return Response.json({ templates: await savedTemplates(a.db) });
 }
 
@@ -36,6 +46,19 @@ export async function POST(request: Request) {
   const a = await requireAdmin();
   if (!a.ok) return a.response;
   const body = await request.json().catch(() => ({})) as { action?: string; template?: string; id?: string; title?: string };
+
+  // Nudge everyone who hasn't responded yet (at most once per form every 6 hours)
+  if (body.action === 'remind') {
+    if (!body.id) return Response.json({ error: 'id required' }, { status: 400 });
+    const { data: f } = await a.db.from('forms').select('id,title,form_audience,is_active').eq('id', body.id).maybeSingle();
+    const form = f as { id: string; title: string; form_audience: FormAudience | null; is_active: boolean } | null;
+    if (!form) return Response.json({ error: 'Form not found' }, { status: 404 });
+    if (!form.is_active) return Response.json({ error: 'Publish the form before sending reminders.' }, { status: 400 });
+    if (!(await claimRun('form_reminder_manual', `${form.id}:${Math.floor(Date.now() / (6 * 3_600_000))}`))) {
+      return Response.json({ error: 'A reminder for this form went out in the last few hours — try again later.' }, { status: 429 });
+    }
+    return Response.json({ reminded: await sendFormReminder(a.db, form) });
+  }
 
   if (body.action === 'save_template') {
     if (!body.id) return Response.json({ error: 'id required' }, { status: 400 });

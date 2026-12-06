@@ -6,7 +6,7 @@ import { filterPushRecipients } from '@/lib/notification-prefs-server';
 // and used to route a tap to the right screen (see LINKS in that file).
 export type NotificationType =
   | 'session_created' | 'session_live' | 'session_reminder' | 'session_starting'
-  | 'form_published'
+  | 'form_published' | 'form_reminder'
   | 'learning_published'
   | 'devotion_reminder' | 'devotion_followup'
   | 'goal_reminder' | 'goal_checkin' | 'milestone_overdue'

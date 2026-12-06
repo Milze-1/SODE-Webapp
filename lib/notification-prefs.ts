@@ -15,7 +15,7 @@ export interface NotificationPrefs {
 
 export const NOTIFICATION_CATEGORIES = [
   { key: 'sessions', label: 'Sessions',            sub: 'New sessions, day-before reminders, check-in at start time', types: ['session_created', 'session_live', 'session_reminder', 'session_starting'] },
-  { key: 'forms',    label: 'Forms',               sub: 'When a new form is published for you',             types: ['form_published'] },
+  { key: 'forms',    label: 'Forms',               sub: 'New forms for you, and a reminder if you haven’t filled one in', types: ['form_published', 'form_reminder'] },
   { key: 'learning', label: 'Learning content',    sub: 'New readings and resources',                       types: ['learning_published'] },
   { key: 'devotion', label: 'Devotion reminders',  sub: "6am devotion, 7am reminder if you haven't done it", types: ['devotion_reminder', 'devotion_followup'] },
   { key: 'goals',    label: 'Goals & milestones',  sub: 'Your goal reminder times, overdue milestones',     types: ['goal_reminder', 'goal_checkin', 'milestone_overdue'] },
