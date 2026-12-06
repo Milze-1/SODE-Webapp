@@ -22,6 +22,7 @@ const ADMIN_NAV = [
   { href: '/admin/mentorship', icon: 'heart', label: 'Mentorship' },
   { href: '/admin/growth', icon: 'trendingup', label: 'Growth' },
   { href: '/admin/reports', icon: 'download', label: 'Reports' },
+  { href: '/admin/finance', icon: 'briefcase', label: 'Finance' },
   { href: '/admin/advocacy', icon: 'share', label: 'Advocacy' },
   { href: '/admin/settings', icon: 'settings', label: 'Settings' },
 ];

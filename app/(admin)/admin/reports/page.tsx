@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/sode/icons';
 import { Segmented } from '@/components/sode/ui';
 import { AdminTopbar, AdminBody, Panel } from '@/components/admin/chrome';
+import FullReportCard from '@/components/admin/FullReportCard';
 
 // Live-data reports, built by /api/admin/reports (lib/reports-server.ts).
 const REPORTS = [
@@ -58,6 +59,8 @@ export default function ReportsPage() {
     <>
       <AdminTopbar title="Reports & Export" subtitle="Live data, ready for leadership" />
       <AdminBody>
+        <div style={{ marginBottom: 20 }}><FullReportCard /></div>
+        <div style={{ fontSize: 14, fontWeight: 800, margin: '0 0 10px' }}>Single-topic reports (Excel / CSV)</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {REPORTS.map(rp => {

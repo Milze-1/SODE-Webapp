@@ -14,6 +14,13 @@ const withPWA = withPWAInit({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    // PDF reports (pdfmake → pdfkit) need plain Node require, not bundling
+    serverComponentsExternalPackages: ['pdfmake', 'pdfkit'],
+    outputFileTracingIncludes: {
+      '/api/admin/reports/full': ['./node_modules/pdfkit/js/data/**'],
+    },
+  },
   images: {
     remotePatterns: [
       {
