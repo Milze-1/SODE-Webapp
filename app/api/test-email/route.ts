@@ -12,6 +12,6 @@ export async function GET() {
         <p>Time: ${new Date().toISOString()}</p>
       </div>
     `,
-  });
+  }, { priority: 'urgent', category: 'test' });
   return Response.json(result);
 }

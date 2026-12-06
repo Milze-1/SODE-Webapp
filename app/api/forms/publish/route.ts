@@ -68,6 +68,7 @@ export async function POST(req: Request) {
         </p>
         ${ctaButton('Open form', `${appUrl}/member/forms`)}
       `),
+      { priority: 'normal', category: 'form', expiresAt: new Date(Date.now() + 7 * 86_400_000), dedupeKey: `form_published:${formId}:${new Date().toISOString().slice(0, 10)}` },
     ).then(({ sent, failed }) => console.log(`[forms/publish] emails: ${sent} sent, ${failed} failed`))
       .catch(e => console.error('[forms/publish] email error (non-fatal):', e));
   }

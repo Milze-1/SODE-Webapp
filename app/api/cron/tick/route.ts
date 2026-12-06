@@ -16,6 +16,6 @@ export async function GET(request: Request) {
   }
 
   const result = await runAllScheduledJobs();
-  if (result.sessions.length || result.sessionsEnded.length || result.devotion || result.goals || result.points || result.whatsapp || result.forms.length) console.log('[cron/tick]', JSON.stringify(result));
+  if (result.sessions.length || result.sessionsEnded.length || result.devotion || result.goals || result.points || result.whatsapp || result.forms.length || result.email) console.log('[cron/tick]', JSON.stringify(result));
   return Response.json(result);
 }

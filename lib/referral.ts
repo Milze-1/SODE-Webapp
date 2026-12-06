@@ -244,7 +244,7 @@ export async function processReferralOnRegister(
             </div>
           </div>
         `,
-      }).catch(() => {});
+      }, { priority: 'urgent', category: 'referral' }).catch(() => {});
     }
   } catch (err) {
     console.error('[Referral] Unexpected error in processReferralOnRegister:', err);

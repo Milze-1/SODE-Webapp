@@ -88,7 +88,7 @@ export async function GET(request: Request) {
         </p>
         ${ctaButton('Update my progress', `${appUrl}/member/goals`)}
       `),
-    });
+    }, { priority: 'low', category: 'goal_reminder', expiresAt: new Date(Date.now() + 36 * 3_600_000) });
 
     if (result.ok) sent++;
     await new Promise(r => setTimeout(r, 100));

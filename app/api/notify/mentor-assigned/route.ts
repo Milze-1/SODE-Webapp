@@ -36,7 +36,7 @@ export async function POST(request: Request) {
         </p>
         ${ctaButton('View my mentorship', `${appUrl}/member/mentorship`)}
       `),
-    });
+    }, { priority: 'urgent', category: 'mentor' });
 
     console.log('[notify/mentor-assigned] result:', result.channel, 'to:', menteeEmail);
     return NextResponse.json({ ok: result.ok });

@@ -127,7 +127,7 @@ export async function POST(request: Request) {
         If you weren&apos;t expecting this, you can safely ignore this email.
       </p>
     `),
-  });
+  }, { priority: 'urgent', category: 'invitation' });
 
   if (!result.ok) {
     console.error('[invite-mentor] Invite stored but email failed to send to:', email);

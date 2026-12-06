@@ -37,6 +37,7 @@ export async function POST(request: Request) {
         </p>
         ${ctaButton('View community goals', `${appUrl}/member/goals`)}
       `),
+      { priority: 'low', category: 'community_goal', expiresAt: new Date(Date.now() + 3 * 86_400_000) },
     );
 
     console.log(`[notify/community-goal] goalId:${goalId} sent:${sent} failed:${failed}`);

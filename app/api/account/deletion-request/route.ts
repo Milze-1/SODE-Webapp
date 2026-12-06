@@ -35,7 +35,7 @@ export async function POST() {
       <p style="font-size:13.5px;color:#6b7280;line-height:1.6;margin:12px 0 0;">Confirm with the member, then delete them from Admin → Members.</p>
       ${ctaButton('Open Members', `${appUrl}/admin/members`)}
     `),
-  });
+  }, { priority: 'urgent', category: 'account' });
   if (!team.ok) return Response.json({ error: 'We could not send your request right now. Please email connect@thesode.org.' }, { status: 502 });
 
   const to = member.email ?? user.email;
@@ -50,7 +50,7 @@ export async function POST() {
           before anything is removed. If you didn't make this request, reply to this email or contact connect@thesode.org.
         </p>
       `),
-    }).catch(() => { /* confirmation is best-effort */ });
+    }, { priority: 'urgent', category: 'account' }).catch(() => { /* confirmation is best-effort */ });
   }
 
   return Response.json({ ok: true });

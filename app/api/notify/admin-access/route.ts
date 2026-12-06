@@ -41,7 +41,7 @@ export async function POST(request: Request) {
           If you believe this was a mistake, contact the Director immediately.
         </p>
       `),
-    });
+    }, { priority: 'urgent', category: 'admin_access' });
 
     console.log('[notify/admin-access] result:', result.channel, 'to:', email);
     return NextResponse.json({ ok: result.ok });

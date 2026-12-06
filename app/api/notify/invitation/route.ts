@@ -32,7 +32,7 @@ export async function POST(request: Request) {
           If you&apos;re not interested, you can safely ignore this email.
         </p>
       `),
-    });
+    }, { priority: 'urgent', category: 'invitation' });
 
     console.log('[notify/invitation] result:', result.channel, 'to:', inviteeEmail);
     return NextResponse.json({ ok: result.ok });

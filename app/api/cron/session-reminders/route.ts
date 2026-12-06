@@ -62,6 +62,7 @@ export async function GET(request: Request) {
         </p>
         ${ctaButton('Check in at the session', `${appUrl}/member/attendance`)}
       `),
+      { priority: 'normal', category: 'session_reminder', expiresAt: session.scheduled_at, dedupeKey: `session_reminder:${session.id}` },
     );
 
     await notifyMembers(recipients.map(r => r.id), {

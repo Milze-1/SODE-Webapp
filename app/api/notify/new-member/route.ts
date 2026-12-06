@@ -31,7 +31,7 @@ export async function POST(request: Request) {
           Questions? Reply to this email or reach us on WhatsApp.
         </p>
       `),
-    });
+    }, { priority: 'urgent', category: 'welcome' });
 
     // 2. Team notification
     const teamResult = notifyEmail
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
             </table>
             ${ctaButton('View in admin dashboard', `${appUrl}/admin/members`)}
           `),
-        })
+        }, { priority: 'urgent', category: 'welcome' })
       : { ok: true, channel: 'console' as const };
 
     console.log('[notify/new-member] welcome:', welcomeResult.channel, '| team:', teamResult.channel);

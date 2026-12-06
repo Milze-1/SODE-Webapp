@@ -82,7 +82,7 @@ export async function GET(request: Request) {
           </p>
           ${ctaButton('Update my milestone', `${appUrl}/member/goals`)}
         `),
-      });
+      }, { priority: 'low', category: 'milestone', expiresAt: new Date(Date.now() + 2 * 86_400_000) });
       notified++;
     }
 
@@ -121,7 +121,7 @@ export async function GET(request: Request) {
         <p style="font-size:14px;color:#374151;line-height:1.65;margin:0 0 4px;"><strong>Days overdue:</strong> ${daysLate}</p>
         ${ctaButton('View in dashboard', `${appUrl}/admin/goals`)}
       `),
-    });
+    }, { priority: 'low', category: 'milestone', expiresAt: new Date(Date.now() + 2 * 86_400_000) });
 
     await new Promise(r => setTimeout(r, 100));
   }

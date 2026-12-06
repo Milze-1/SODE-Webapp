@@ -8,6 +8,7 @@ import { getCurrentCoords } from '@/lib/geo';
 import LocationAutocomplete from '@/components/admin/LocationAutocomplete';
 import { useGrowthCycle, loadGrowthCycle, cycleLabelMonth } from '@/lib/cycle';
 import DepartmentsEditor from '@/components/admin/DepartmentsEditor';
+import EmailBudgetCard from '@/components/admin/EmailBudgetCard';
 
 const ADMIN_ROLES = [
   { value: 'super_admin', label: 'Super Admin' },
@@ -425,6 +426,8 @@ export default function SettingsPage() {
                   <ConnStatus on={integrations?.scheduler} />
                 </SettingRow>
               </Panel>
+
+              <EmailBudgetCard />
 
               <DepartmentsEditor notify={(m, k) => showToast(m, k)} />
 
