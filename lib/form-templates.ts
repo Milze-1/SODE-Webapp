@@ -43,6 +43,54 @@ export function templateFromForm(title: string, description: string | null, fiel
 
 export const FORM_TEMPLATES: FormTemplate[] = [
   {
+    key: 'monthly_feedback',
+    title: 'Monthly SODE feedback',
+    description: 'How was SODE for you this month? Three quick taps — it helps us plan next month.',
+    icon: 'calendarclock',
+    blurb: 'Month rating, what helped most, one improvement',
+    questions: [
+      { type: 'rating', label: 'How was SODE for you this month?', required: true, low_label: 'Poor', high_label: 'Excellent' },
+      { type: 'single_select', label: 'What helped you grow the most?', options: ['SODE sessions', 'Daily devotion', 'My cell', 'Mentorship', 'Events'] },
+      { type: 'long_text', label: 'One thing we can do better next month', hint: 'Optional' },
+    ],
+  },
+  {
+    key: 'yearly_review',
+    title: 'Yearly SODE review',
+    description: 'Looking back on the year with SODE — your answers shape next year.',
+    icon: 'trophy',
+    blurb: 'Year rating, where you grew, recommend?, next year',
+    questions: [
+      { type: 'rating', label: 'Overall, how was your year with SODE?', required: true, low_label: 'Poor', high_label: 'Excellent' },
+      { type: 'multi_select', label: 'Where did you grow this year?', options: ['Spiritual', 'Career', 'Business', 'Character'] },
+      { type: 'single_select', label: 'Would you recommend SODE to a friend?', required: true, options: ['Definitely', 'Maybe', 'Not yet'] },
+      { type: 'long_text', label: 'What should we do differently next year?', hint: 'Optional' },
+    ],
+  },
+  {
+    key: 'help_us_improve',
+    title: 'Help us improve',
+    description: 'Two quick questions: what should SODE get better at first?',
+    icon: 'target',
+    blurb: 'What to improve first, tell us more',
+    questions: [
+      { type: 'single_select', label: 'What should we improve first?', required: true, options: ['SODE sessions', 'Communication', 'Events', 'Follow-up & care', 'The app'] },
+      { type: 'long_text', label: 'Tell us a bit more', hint: 'Optional — what would make it better?' },
+    ],
+  },
+  {
+    key: 'app_feedback',
+    title: 'App feedback',
+    description: 'Is the SODE app easy to use? Tell us what works and what doesn’t.',
+    icon: 'zap',
+    blurb: 'How easy, what to fix',
+    questions: [
+      { type: 'rating', label: 'How easy is the SODE app to use?', required: true, low_label: 'Very hard', high_label: 'Very easy' },
+      { type: 'single_select', label: 'What should we fix or add first?', options: ['Logging in', 'Notifications', 'Devotion', 'Goals', 'Forms', 'Nothing — it’s great'] },
+      { type: 'short_text', label: 'Anything else?', hint: 'Optional' },
+    ],
+  },
+  {
     key: 'service_feedback',
     title: 'Service feedback',
     description: 'Tell us how today’s service went — it takes less than a minute.',
